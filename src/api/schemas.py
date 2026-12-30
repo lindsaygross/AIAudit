@@ -7,7 +7,7 @@ All models include validation and documentation for OpenAPI spec generation.
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ============================================================================
@@ -24,12 +24,11 @@ class PredictRequest(BaseModel):
         description="AI system documentation text to classify"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "text": "This AI system uses facial recognition for access control..."
             }
-        }
+    })
 
 
 class RemediationRequest(BaseModel):
@@ -48,13 +47,12 @@ class RemediationRequest(BaseModel):
         description="Maximum number of top remediation items per article"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "text": "This AI system uses biometric identification for real-time surveillance...",
                 "top_k": 3
             }
-        }
+    })
 
 
 # ============================================================================
@@ -77,8 +75,7 @@ class PredictResponse(BaseModel):
         description="Version identifier of the prediction model"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "predicted_label": "high",
                 "probabilities": {
@@ -88,7 +85,7 @@ class PredictResponse(BaseModel):
                 },
                 "model_version": "1.0.0"
             }
-        }
+    })
 
 
 class RemediationItem(BaseModel):
@@ -145,8 +142,7 @@ class RemediationResponse(BaseModel):
         description="Version identifier of the remediation templates"
     )
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "summary": "Assessment indicates HIGH risk level (confidence: 80%)...",
                 "risk_level": "high",
@@ -176,7 +172,7 @@ class RemediationResponse(BaseModel):
                 "model_version": "1.0.0",
                 "template_version": "1.0.0"
             }
-        }
+    })
 
 
 class HealthResponse(BaseModel):
@@ -187,15 +183,14 @@ class HealthResponse(BaseModel):
     templates_loaded: bool = Field(..., description="Whether templates are loaded")
     version: str = Field(..., description="API version")
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "status": "healthy",
                 "model_loaded": True,
                 "templates_loaded": True,
                 "version": "0.1.0"
             }
-        }
+    })
 
 
 class ErrorResponse(BaseModel):
@@ -205,11 +200,10 @@ class ErrorResponse(BaseModel):
     message: str = Field(..., description="Human-readable error message")
     detail: Optional[str] = Field(None, description="Additional error details")
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "error": "ValidationError",
                 "message": "Text must be at least 10 characters",
                 "detail": None
             }
-        }
+    })

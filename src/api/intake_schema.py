@@ -9,7 +9,7 @@ that maps to EU AI Act risk categories.
 from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Sector(str, Enum):
@@ -145,8 +145,7 @@ class AISystemIntake(BaseModel):
     # Free-form documentation text (for ML classification)
     additional_documentation: Optional[str] = Field(None, description="Additional technical documentation")
 
-    class Config:
-        json_schema_extra = {
+    model_config = ConfigDict(json_schema_extra={
             "example": {
                 "system_name": "Resume Screening Assistant",
                 "system_version": "2.1.0",
@@ -166,7 +165,7 @@ class AISystemIntake(BaseModel):
                     "bias_audit": "complete"
                 }
             }
-        }
+    })
 
 
 class RiskFactor(BaseModel):

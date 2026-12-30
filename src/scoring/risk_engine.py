@@ -302,7 +302,7 @@ def generate_obligations(risk_score: float, intake: AISystemIntake) -> List[Comp
                 description="Ensure users are informed when interacting with AI system",
                 priority="medium",
                 status="required",
-                article_reference="Article 52"
+                article_reference="Article 50"
             ),
             ComplianceObligation(
                 id="OB-102",
@@ -322,7 +322,7 @@ def generate_obligations(risk_score: float, intake: AISystemIntake) -> List[Comp
             description="Consider adopting voluntary codes of conduct for trustworthy AI",
             priority="low",
             status="optional",
-            article_reference="Article 69"
+            article_reference="Article 95"
         ))
 
     # Specific obligations based on data types

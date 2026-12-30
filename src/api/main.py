@@ -22,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from pydantic import BaseModel, Field
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -45,6 +47,7 @@ from src.api.intake_schema import (
 from src.models.predict import load_model, predict_text
 from src.remediation.generator import generate_remediation_plan, load_templates
 from src.scoring.risk_engine import assess_intake_form
+from src.scoring.act_classifier import classify, load_rules, readiness
 from src.utils.config import load_config, get_project_root
 
 
@@ -210,8 +213,11 @@ async def predict(request: PredictRequest):
     """
     Predict the EU AI Act risk level for AI system documentation.
 
-    Classifies the input text as high, medium, or low risk based on
-    the trained ML model.
+    Flags technical documentation that is likely to show a compliance gap.
+    The label is "high" (gap likely) or "low" (no gap flagged). It is a
+    statement about the wording of the text, learned from 120 expert-scored
+    excerpts, and not about the Act's risk category for the system. Use
+    /classify for that.
 
     Args:
         request: PredictRequest with text to classify.
@@ -471,6 +477,53 @@ async def get_snapshots(system_name: str):
     return sorted(matching_snapshots, key=lambda x: x.assessment_timestamp, reverse=True)
 
 
+# ============================================================================
+# EU AI Act classification
+# ============================================================================
+
+class ClassifyRequest(BaseModel):
+    """Answers to the questions in /rules, keyed by question id."""
+    answers: Dict[str, Any] = Field(default_factory=dict)
+    evidence: Dict[str, str] = Field(
+        default_factory=dict,
+        description='Optional: obligation id -> "done", "partial" or "missing"'
+    )
+    today: Optional[str] = Field(None, description="ISO date to evaluate against. Defaults to today.")
+
+
+@app.get("/rules", tags=["EU AI Act"], summary="Questions, obligations and dates used by /classify")
+async def rules():
+    """Return the rules file the classifier reads."""
+    return load_rules()
+
+
+@app.post(
+    "/classify",
+    tags=["EU AI Act"],
+    summary="Classify a system under the EU AI Act",
+    responses={400: {"model": ErrorResponse, "description": "Unknown question or option id"}}
+)
+async def classify_system(request: ClassifyRequest):
+    """
+    Walk the Act's own decision order: scope, prohibited practices,
+    high-risk classification, transparency, general-purpose models.
+
+    Returns the tier, the reasoning trail, the obligations with the date each
+    starts to apply, and a readiness score when evidence statuses are sent.
+    """
+    try:
+        result = classify(request.answers, today=request.today)
+        result["readiness"] = readiness(result["obligations"], request.evidence)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "InvalidAnswers", "message": str(e), "detail": None}
+        )
+    result["disclaimer"] = "Screening aid only. Not legal advice."
+    return result
+
+
+
 @app.get(
     "/",
     tags=["System"],
@@ -485,6 +538,8 @@ async def root():
         "docs": "/docs",
         "health": "/health",
         "endpoints": {
+            "classify": "/classify",
+            "rules": "/rules",
             "intake_assessment": "/assess_intake",
             "text_assessment": "/assess_and_remediate",
             "predict": "/predict"

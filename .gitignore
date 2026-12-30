@@ -213,6 +213,7 @@ artifacts/*.png
 mlruns/
 data/raw/aireg-bench/
 data/aireg_supervised.csv
+data/aireg_all.csv
 
 # IDE
 .idea/

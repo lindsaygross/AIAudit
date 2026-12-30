@@ -1,0 +1,50 @@
+{
+  "evaluation": "leave-one-use-case-out cross-validation",
+  "n_documents": 120,
+  "accuracy": 0.95,
+  "balanced_accuracy": 0.9366028708133971,
+  "macro_f1": 0.945054945054945,
+  "majority_baseline_accuracy": 0.6333333333333333,
+  "confusion_matrix": [
+    [
+      75,
+      1
+    ],
+    [
+      5,
+      39
+    ]
+  ],
+  "classification_report": {
+    "high": {
+      "precision": 0.9375,
+      "recall": 0.9868421052631579,
+      "f1-score": 0.9615384615384616,
+      "support": 76.0
+    },
+    "low": {
+      "precision": 0.975,
+      "recall": 0.8863636363636364,
+      "f1-score": 0.9285714285714286,
+      "support": 44.0
+    },
+    "accuracy": 0.95,
+    "macro avg": {
+      "precision": 0.95625,
+      "recall": 0.9366028708133971,
+      "f1-score": 0.945054945054945,
+      "support": 120.0
+    },
+    "weighted avg": {
+      "precision": 0.95125,
+      "recall": 0.95,
+      "f1-score": 0.9494505494505495,
+      "support": 120.0
+    }
+  },
+  "roc_auc": 0.9431818181818182,
+  "unscored_excerpts": {
+    "n_documents": 180,
+    "agreement_with_intended_variant": 0.9777777777777777
+  }
+}

@@ -345,3 +345,27 @@ class TestRootEndpoint:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestClassifyEndpoint:
+    """Tests for the EU AI Act classification endpoints."""
+
+    def test_rules_endpoint(self, client_with_mocks):
+        response = client_with_mocks.get("/rules")
+        assert response.status_code == 200
+        assert "questions" in response.json()
+
+    def test_classify_high_risk(self, client_with_mocks):
+        response = client_with_mocks.post("/classify", json={
+            "answers": {"annex_iii": ["employment"], "profiling": True},
+            "evidence": {"risk_management": "done"},
+            "today": "2026-12-30",
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["tier"] == "high_risk"
+        assert data["readiness"]["done"] == 1
+
+    def test_classify_rejects_unknown_option(self, client_with_mocks):
+        response = client_with_mocks.post("/classify", json={"answers": {"annex_iii": ["astrology"]}})
+        assert response.status_code == 400
