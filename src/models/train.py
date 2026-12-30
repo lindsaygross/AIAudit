@@ -2,15 +2,20 @@
 Model training module for AIAudit.
 Developed with assistance from Claude (Anthropic AI).
 
-This script trains a TF-IDF + Logistic Regression classifier for
-EU AI Act risk classification. It supports MLflow tracking and
-saves all artifacts to the artifacts/ directory.
+This script trains a TF-IDF + Logistic Regression classifier that flags
+technical documentation likely to show a compliance gap. Labels come from the
+120 expert-annotated AIReg-Bench excerpts.
+
+Reported metrics are leave-one-use-case-out: each of the 8 intended uses is
+held out in turn, so the score reflects documentation for a kind of system the
+model has not seen. The saved model is then fit on all 120 excerpts.
 
 Usage:
     python -m src.models.train --config config.yaml
 
 Outputs:
     - artifacts/model.joblib: Trained sklearn pipeline
+    - artifacts/model.json: The same model as plain weights, for the browser
     - artifacts/label_encoder.json: Label mappings
     - artifacts/metrics.json: Evaluation metrics
     - artifacts/confusion_matrix.png: Confusion matrix visualization
@@ -35,7 +40,8 @@ from sklearn.metrics import (
     confusion_matrix,
     f1_score,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import balanced_accuracy_score, roc_auc_score
+from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import LabelEncoder
 
@@ -103,12 +109,12 @@ def create_pipeline(config: Dict[str, Any]) -> Pipeline:
             ngram_range=ngram_range,
             stop_words="english",
             lowercase=True,
-            strip_accents="unicode"
+            sublinear_tf=True,
+            min_df=2
         )),
         ("classifier", LogisticRegression(
             C=C,
             class_weight=class_weight,
-            multi_class="multinomial",
             solver="lbfgs",
             max_iter=1000,
             random_state=config.get("data", {}).get("random_state", 42)
@@ -143,60 +149,118 @@ def train_model(
     return pipeline
 
 
+def cross_validate(
+    texts: np.ndarray,
+    labels: np.ndarray,
+    groups: np.ndarray,
+    config: Dict[str, Any]
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Leave-one-group-out predictions, one group per intended use.
+
+    Returns:
+        Tuple of (out-of-fold predicted labels, out-of-fold class probabilities).
+    """
+    n_groups = len(np.unique(groups))
+    n_classes = len(np.unique(labels))
+    predictions = np.zeros(len(labels), dtype=int)
+    probabilities = np.zeros((len(labels), n_classes))
+
+    for train_idx, test_idx in GroupKFold(n_splits=n_groups).split(texts, labels, groups):
+        fold = create_pipeline(config).fit(texts[train_idx], labels[train_idx])
+        predictions[test_idx] = fold.predict(texts[test_idx])
+        probabilities[test_idx] = fold.predict_proba(texts[test_idx])
+
+    return predictions, probabilities
+
+
 def evaluate_model(
-    pipeline: Pipeline,
-    X_test: np.ndarray,
-    y_test: np.ndarray,
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    probabilities: np.ndarray,
     label_encoder: LabelEncoder
 ) -> Dict[str, Any]:
     """
-    Evaluate the trained model.
+    Score out-of-fold predictions.
 
     Args:
-        pipeline: Trained sklearn pipeline.
-        X_test: Test text data.
-        y_test: Test labels (encoded).
-        label_encoder: LabelEncoder for decoding predictions.
+        y_true: True labels (encoded).
+        y_pred: Out-of-fold predicted labels (encoded).
+        probabilities: Out-of-fold class probabilities.
+        label_encoder: LabelEncoder for decoding class names.
 
     Returns:
         Dictionary with evaluation metrics.
     """
     print("Evaluating model...")
 
-    y_pred = pipeline.predict(X_test)
-
-    # Compute metrics
-    accuracy = accuracy_score(y_test, y_pred)
-    macro_f1 = f1_score(y_test, y_pred, average="macro", zero_division=0)
-
-    # Get unique labels present in test set for classification report
-    labels_in_test = sorted(set(y_test) | set(y_pred))
-    target_names_in_test = [label_encoder.classes_[i] for i in labels_in_test]
+    accuracy = accuracy_score(y_true, y_pred)
+    macro_f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
+    majority = float(np.bincount(y_true).max() / len(y_true))
 
     class_report = classification_report(
-        y_test, y_pred,
-        labels=labels_in_test,
-        target_names=target_names_in_test,
+        y_true, y_pred,
+        labels=list(range(len(label_encoder.classes_))),
+        target_names=label_encoder.classes_.tolist(),
         output_dict=True,
         zero_division=0
     )
 
     metrics = {
+        "evaluation": "leave-one-use-case-out cross-validation",
+        "n_documents": int(len(y_true)),
         "accuracy": float(accuracy),
+        "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
         "macro_f1": float(macro_f1),
+        "majority_baseline_accuracy": majority,
+        "confusion_matrix": confusion_matrix(y_true, y_pred).tolist(),
         "classification_report": class_report
     }
+    if probabilities.shape[1] == 2:
+        metrics["roc_auc"] = float(roc_auc_score(y_true, probabilities[:, 1]))
 
-    print(f"  Accuracy: {accuracy:.4f}")
+    print(f"  Accuracy: {accuracy:.4f}  (always guessing the majority class: {majority:.4f})")
     print(f"  Macro F1: {macro_f1:.4f}")
 
     return metrics
 
 
+def export_model_json(pipeline: Pipeline, label_encoder: LabelEncoder, output_path: Path) -> None:
+    """
+    Write the fitted model as plain JSON so it can run without Python.
+
+    The file holds the vocabulary, IDF weights, coefficients and intercept of
+    the binary classifier. Scoring a text is: count the vocabulary terms,
+    apply 1 + ln(count), multiply by IDF, L2-normalise, take the dot product
+    with the coefficients, add the intercept, apply the sigmoid.
+    """
+    tfidf = pipeline.named_steps["tfidf"]
+    clf = pipeline.named_steps["classifier"]
+    if len(clf.classes_) != 2:
+        print("Skipping model.json export: only binary models are supported.")
+        return
+
+    terms = tfidf.get_feature_names_out().tolist()
+    payload = {
+        "format": "tfidf-logreg/1",
+        "classes": label_encoder.classes_.tolist(),
+        "positive_class": label_encoder.classes_[1],
+        "ngram_range": list(tfidf.ngram_range),
+        "sublinear_tf": bool(tfidf.sublinear_tf),
+        "stop_words": sorted(tfidf.get_stop_words() or []),
+        "terms": terms,
+        "idf": [round(float(v), 5) for v in tfidf.idf_],
+        "coef": [round(float(v), 5) for v in clf.coef_[0]],
+        "intercept": round(float(clf.intercept_[0]), 5),
+    }
+    with open(output_path, "w") as f:
+        json.dump(payload, f, separators=(",", ":"))
+    print(f"Browser model saved to: {output_path}")
+
+
 def save_confusion_matrix(
-    pipeline: Pipeline,
-    X_test: np.ndarray,
     y_test: np.ndarray,
+    y_pred: np.ndarray,
     label_encoder: LabelEncoder,
     output_path: Path
 ) -> None:
@@ -204,9 +268,8 @@ def save_confusion_matrix(
     Generate and save confusion matrix visualization.
 
     Args:
-        pipeline: Trained sklearn pipeline.
-        X_test: Test text data.
-        y_test: Test labels (encoded).
+        y_test: True labels (encoded).
+        y_pred: Out-of-fold predicted labels (encoded).
         label_encoder: LabelEncoder for class names.
         output_path: Path to save the PNG file.
     """
@@ -214,8 +277,6 @@ def save_confusion_matrix(
     matplotlib.use("Agg")  # Non-interactive backend
     import matplotlib.pyplot as plt
     import seaborn as sns
-
-    y_pred = pipeline.predict(X_test)
 
     # Get labels present in test/pred for confusion matrix
     labels_in_test = sorted(set(y_test) | set(y_pred))
@@ -234,7 +295,7 @@ def save_confusion_matrix(
     )
     plt.xlabel("Predicted")
     plt.ylabel("Actual")
-    plt.title("Confusion Matrix - Risk Classification")
+    plt.title("Confusion matrix (leave-one-use-case-out)")
     plt.tight_layout()
     plt.savefig(output_path, dpi=150)
     plt.close()
@@ -327,7 +388,7 @@ def log_to_mlflow(
         mlflow.log_param("ngram_range", str(model_config.get("ngram_range", [1, 2])))
         mlflow.log_param("C", model_config.get("C", 1.0))
         mlflow.log_param("class_weight", model_config.get("class_weight", "balanced"))
-        mlflow.log_param("test_size", config.get("data", {}).get("test_size", 0.2))
+        mlflow.log_param("evaluation", metrics.get("evaluation", ""))
         mlflow.log_param("dataset_commit_sha", dataset_sha)
 
         # Log metrics
@@ -395,26 +456,40 @@ def main():
     df["label_encoded"] = label_encoder.fit_transform(df[label_col])
     print(f"Classes: {label_encoder.classes_.tolist()}")
 
-    # Split data
-    test_size = data_config.get("test_size", 0.2)
-    random_state = data_config.get("random_state", 42)
+    # .to_numpy() rather than .values: pandas string columns can be Arrow-backed,
+    # and those cannot be indexed with the integer arrays scikit-learn uses.
+    texts = df[text_col].astype(str).to_numpy(dtype=object)
+    labels = df["label_encoded"].to_numpy()
+    group_col = data_config.get("group_column", "use_case")
+    groups = df[group_col].to_numpy()
+    print(f"Documents: {len(texts)}, held-out groups ({group_col}): {len(np.unique(groups))}")
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        df[text_col].values,
-        df["label_encoded"].values,
-        test_size=test_size,
-        random_state=random_state,
-        stratify=df["label_encoded"].values
-    )
-    print(f"Train size: {len(X_train)}, Test size: {len(X_test)}")
-
-    # Train model
+    # Evaluate on held-out use cases
     print("\n" + "-" * 40)
-    pipeline = train_model(X_train, y_train, config)
+    y_pred, probabilities = cross_validate(texts, labels, groups, config)
+    metrics = evaluate_model(labels, y_pred, probabilities, label_encoder)
 
-    # Evaluate model
+    # Fit the model that gets saved on every annotated document
     print("\n" + "-" * 40)
-    metrics = evaluate_model(pipeline, X_test, y_test, label_encoder)
+    pipeline = train_model(texts, labels, config)
+
+    # Second check: the 180 excerpts the experts did not score. Their only label
+    # is the variant the generator was asked to write, so this is weaker evidence.
+    unscored_path = project_root / "data" / "aireg_all.csv"
+    if unscored_path.exists() and len(label_encoder.classes_) == 2:
+        everything = pd.read_csv(unscored_path)
+        unscored = everything[~everything["annotated"].astype(bool)]
+        if len(unscored):
+            predicted = label_encoder.inverse_transform(
+                pipeline.predict(unscored[text_col].astype(str).to_numpy(dtype=object))
+            )
+            intended = np.where(unscored["design_label"] == "violation", "high", "low")
+            metrics["unscored_excerpts"] = {
+                "n_documents": int(len(unscored)),
+                "agreement_with_intended_variant": float((predicted == intended).mean()),
+            }
+            print(f"  Agreement with intended variant on {len(unscored)} unscored excerpts: "
+                  f"{metrics['unscored_excerpts']['agreement_with_intended_variant']:.4f}")
 
     # Save artifacts
     print("\n" + "-" * 40)
@@ -424,8 +499,12 @@ def main():
 
     # Save confusion matrix
     cm_path = artifacts_dir / "confusion_matrix.png"
-    save_confusion_matrix(pipeline, X_test, y_test, label_encoder, cm_path)
+    save_confusion_matrix(labels, y_pred, label_encoder, cm_path)
     artifact_paths["confusion_matrix"] = str(cm_path)
+
+    model_json_path = artifacts_dir / "model.json"
+    export_model_json(pipeline, label_encoder, model_json_path)
+    artifact_paths["model_json"] = str(model_json_path)
 
     # Log to MLflow if enabled
     logging_config = config.get("logging", {})

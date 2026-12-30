@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIAudit: where your AI system sits under the EU AI Act</title>
+<meta name="description" content="Answer a few questions and see which EU AI Act category your AI system falls into, which obligations follow, and when they start to apply.">
+<meta property="og:title" content="AIAudit: EU AI Act screening tool">
+<meta property="og:description" content="Which category does your AI system fall into, what follows from it, and from when.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="wrap mast-row">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>AIAudit</a>
+    <nav aria-label="Sections">
+      <a href="#classify">Classify</a>
+      <a href="#documents">Check a document</a>
+      <a href="#timeline">Timeline</a>
+      <a href="#method">Method</a>
+      <a class="nav-code" href="https://github.com/lindsaygross/AIAudit">Code</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero wrap">
+  <p class="eyebrow">Regulation (EU) 2024/1689 <span id="reviewed"></span></p>
+  <h1>Where does your AI system sit under the EU AI Act?</h1>
+  <p class="lede">The Act sorts systems by what they are used for, in a fixed order. Answer the same questions it asks and see the category, the obligations that follow, and the date each one starts to apply.</p>
+  <p class="fineprint">A screening aid built as a student project. It is not legal advice.</p>
+</section>
+
+<section id="classify" class="wrap tool">
+  <div class="form-col">
+    <div class="presets">
+      <span class="presets-label">Try an example</span>
+      <div id="presets" class="chips"></div>
+      <button type="button" id="reset" class="linkish">Clear answers</button>
+    </div>
+    <form id="form" novalidate></form>
+  </div>
+
+  <aside class="verdict-col" aria-live="polite">
+    <div id="verdict" class="verdict"></div>
+  </aside>
+</section>
+
+<section class="wrap duties" id="duties">
+  <div class="section-head">
+    <h2>What follows</h2>
+    <div class="head-actions">
+      <button type="button" id="copy" class="btn">Copy summary</button>
+      <button type="button" class="btn" onclick="window.print()">Print</button>
+    </div>
+  </div>
+  <div id="readiness"></div>
+  <div id="obligations"></div>
+</section>
+
+<section class="band" id="documents">
+  <div class="wrap">
+    <div class="section-head"><h2>Check a piece of documentation</h2></div>
+    <p class="section-lede">Paste an excerpt of technical documentation for a high-risk system. A small text model, trained on excerpts that legal experts scored for compliance with Articles 9, 10, 12, 14 and 15, estimates how likely it is that the text shows a gap. It runs in your browser. Nothing you paste leaves this page.</p>
+    <div class="doc-grid">
+      <div>
+        <div class="doc-actions">
+          <span class="presets-label">Load a sample</span>
+          <div id="samples" class="chips"></div>
+        </div>
+        <label class="sr" for="doc">Documentation text</label>
+        <textarea id="doc" rows="14" placeholder="Paste documentation text here. A few paragraphs works best."></textarea>
+        <p class="fineprint" id="sample-credit"></p>
+      </div>
+      <div id="doc-result" class="doc-result"></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="timeline">
+  <div class="section-head"><h2>When each part applies</h2></div>
+  <p class="section-lede">The Act phases in. A 2026 amendment pushed the high-risk deadlines back by 16 months for Annex III systems and 12 months for regulated products.</p>
+  <ol id="timeline-list" class="timeline"></ol>
+  <div class="penalties">
+    <h3>Maximum fines</h3>
+    <dl id="penalties"></dl>
+    <p class="fineprint">Whichever amount is higher. For small and medium-sized companies, whichever is lower (Art. 99(6)).</p>
+  </div>
+</section>
+
+<section class="wrap method" id="method">
+  <div class="section-head"><h2>How this works, and where it stops</h2></div>
+  <div class="method-grid">
+    <article>
+      <h3>The classifier is a rules file</h3>
+      <p>Every question, obligation and date on this page comes from one JSON file. The page reads it, and so does the Python API in the repository. A test runs both against the same cases and fails if they disagree.</p>
+      <p>The order matters. A system that falls under a prohibited practice never reaches the high-risk questions, and an Annex III system that profiles people cannot use the Article 6(3) exemption.</p>
+    </article>
+    <article>
+      <h3>The document check is a small model</h3>
+      <p id="model-facts"></p>
+      <p>It reads wording. Text full of "does not", "absence" and "despite" scores towards a gap. Text full of "ensures" and "continuously" scores the other way. A document can use confident language and still fall short, so treat the score as a prompt to look closer.</p>
+    </article>
+    <article>
+      <h3>What it does not do</h3>
+      <ul>
+        <li>Evaluate the exceptions inside Article 5, such as the law-enforcement carve-outs.</li>
+        <li>Decide whether your use really matches an Annex III entry. That is your call, and often a lawyer's.</li>
+        <li>Cover sector law that applies alongside the Act, such as GDPR or medical device rules.</li>
+        <li>Confirm the 2026 amendment's fine print. Its dates here come from published legal summaries.</li>
+      </ul>
+    </article>
+  </div>
+  <div class="sources">
+    <h3>Sources</h3>
+    <ul id="sources"></ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-row">
+    <p>Built by <a href="https://lindsaygross.me">Lindsay Gross</a> and Shreya Mendi at Duke University. Training data from <a href="https://github.com/camlsys/aireg-bench">AIReg-Bench</a> (CC BY 4.0).</p>
+    <p><a href="https://github.com/lindsaygross/AIAudit">Source on GitHub</a></p>
+  </div>
+</footer>
+
+<a href="#verdict" id="dock" class="dock" hidden></a>
+
+<script src="assets/engine.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

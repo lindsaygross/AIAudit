@@ -2,22 +2,29 @@
 Dataset builder for AIAudit using AIReg-Bench.
 Developed with assistance from Claude (Anthropic AI).
 
-This script parses the full AIReg-Bench dataset which contains:
-- 5 EU AI Act Articles (9, 10, 12, 14, 15)
-- 3 Scenarios per article (A=Compliance, B=Violation_1, C=Violation_2)
-- 10 Intended Use Cases
-- 2 AI Systems per use case
-- Human compliance annotations (1-5 scale)
+AIReg-Bench holds 300 generated excerpts of AI-system technical documentation:
+5 EU AI Act articles (9, 10, 12, 14, 15) x 10 intended uses x 2 systems x
+3 variants (Compliance, Violation_1, Violation_2).
 
-Total: 300 documentation files with compliance scores.
+Legal experts annotated 120 of them: Uses 1-5 with System 1 and Uses 6-8
+with System 2. Each got a compliance score from 1 (very low probability of
+compliance) to 5 (very high).
 
-Based on the paper: "AIReg-Bench: Benchmarking Language Models That Assess AI Regulation Compliance"
+To blind the annotators, the three variants of each case were shuffled into
+slots A, B and C. `rand_assign.txt` in the benchmark records the shuffle, and
+this script applies it. Reading slot A as "the compliant one" pairs most
+scores with the wrong document.
+
+Outputs:
+    data/aireg_supervised.csv   the 120 expert-annotated excerpts (training set)
+    data/aireg_all.csv          all 300 excerpts, with scores where they exist
 
 Usage:
     python src/data/build_dataset.py
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,12 +39,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from src.utils.config import load_config, get_project_root
 
 
-# Map scenario letters to documentation file types
-SCENARIO_TO_FILE = {
-    "A": "Compliance.txt",
-    "B": "Violation_1.txt",
-    "C": "Violation_2.txt"
-}
+# The three variants generated for every case, in the order rand_assign.txt numbers them
+VARIANTS = {1: "Compliance", 2: "Violation_1", 3: "Violation_2"}
+
+# Which system was annotated for each intended use (from the benchmark README)
+ANNOTATED_SYSTEM = {1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 2, 7: 2, 8: 2}
 
 # Article numbers in the dataset
 ARTICLES = ["Article9", "Article10", "Article12", "Article14", "Article15"]
@@ -90,175 +96,120 @@ def clone_or_pull_repo(repo_url: str, local_path: str) -> str:
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
 
-def load_human_annotations(repo_path: Path) -> Dict[str, Dict[int, float]]:
+def load_slot_assignment(repo_path: Path) -> Dict[Tuple[int, int, str], str]:
     """
-    Load human annotations from Excel file.
+    Read the annotation shuffle from rand_assign.txt.
 
     Returns:
-        Dict mapping "Art{N}/Scenario{X}" to {use_num: compliance_score}
+        Dict mapping (use, article_number, slot_letter) to the variant shown
+        in that slot, e.g. (1, 9, "B") -> "Compliance".
+    """
+    path = repo_path / "rand_assign.txt"
+    assignment: Dict[Tuple[int, int, str], str] = {}
+    current = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        header = re.match(r"Use (\d+), Article (\d+)", line)
+        if header:
+            current = (int(header[1]), int(header[2]))
+            continue
+        row = re.match(r"(\d) -- ([ABC])", line)
+        if row and current:
+            assignment[(current[0], current[1], row[2])] = VARIANTS[int(row[1])]
+    return assignment
+
+
+def load_human_annotations(repo_path: Path) -> Dict[Tuple[int, int, str], float]:
+    """
+    Load the expert compliance scores and undo the annotation shuffle.
+
+    Returns:
+        Dict mapping (article_number, use, variant) to the compliance score,
+        e.g. (9, 1, "Compliance") -> 5.0. Empty if the files are missing.
     """
     excel_path = repo_path / "human_annotations.xlsx"
-    if not excel_path.exists():
-        print(f"Warning: Annotations file not found at {excel_path}")
+    if not excel_path.exists() or not (repo_path / "rand_assign.txt").exists():
+        print(f"Warning: annotation files not found in {repo_path}")
         return {}
 
+    assignment = load_slot_assignment(repo_path)
     df = pd.read_excel(excel_path)
-    annotations = {}
+    scores: Dict[Tuple[int, int, str], float] = {}
 
-    # Row 0 is header describing columns
-    # Rows 1-15 contain: Art N / Scenario X and compliance scores for each Use
-    for idx in range(1, len(df)):
-        row = df.iloc[idx]
-        first_col = df.columns[0]
-        article_scenario = str(row[first_col]).strip()
-
-        if not article_scenario or article_scenario == 'nan':
+    for idx in range(1, len(df)):  # row 0 is a sub-header
+        key = re.match(r"Art (\d+) / Scenario ([ABC])", str(df.iloc[idx, 0]).strip())
+        if not key:
             continue
+        article, slot = int(key[1]), key[2]
+        for use in ANNOTATED_SYSTEM:
+            column = f"Use {use}"
+            if column not in df.columns:
+                continue
+            score = pd.to_numeric(df.iloc[idx][column], errors="coerce")
+            variant = assignment.get((use, article, slot))
+            if pd.notna(score) and variant:
+                scores[(article, use, variant)] = float(score)
 
-        # Parse "Art 9 / Scenario A" format
-        if "Art" not in article_scenario:
-            continue
-
-        use_scores = {}
-
-        # Find Use columns and extract compliance scores
-        for col_idx, col in enumerate(df.columns):
-            col_str = str(col)
-            if col_str.startswith("Use "):
-                try:
-                    use_num = int(col_str.replace("Use ", ""))
-                    score = row[col]
-                    if pd.notna(score) and isinstance(score, (int, float)):
-                        use_scores[use_num] = float(score)
-                except (ValueError, TypeError):
-                    continue
-
-        if use_scores:
-            annotations[article_scenario] = use_scores
-
-    return annotations
+    return scores
 
 
 def compute_risk_label(compliance_score: float) -> str:
     """
-    Compute risk label from compliance score.
+    Turn an expert compliance score into the training label.
 
-    Lower compliance = higher risk:
-    - score <= 2: high risk (non-compliant)
-    - score <= 3: medium risk (partial compliance)
-    - score > 3: low risk (compliant)
+    - score <= 3: "high"  (the documentation shows a likely compliance gap)
+    - score >= 4: "low"   (no gap flagged)
+
+    A score of 3 ("moderate probability of compliance") is rare in the
+    benchmark and is treated as a gap, the cautious reading for a triage tool.
     """
-    if compliance_score <= 2:
-        return "high"
-    elif compliance_score <= 3:
-        return "medium"
-    else:
-        return "low"
-
-
-def read_documentation_file(repo_path: Path, article: str, use: int, system: int, scenario: str) -> Optional[str]:
-    """Read a documentation text file from the AIReg-Bench structure."""
-    file_name = SCENARIO_TO_FILE.get(scenario)
-    if not file_name:
-        return None
-
-    file_path = repo_path / "documentation" / article / f"Use{use}" / f"System{system}" / file_name
-
-    if file_path.exists():
-        try:
-            with open(file_path, "r", encoding="utf-8") as f:
-                return f.read()
-        except Exception as e:
-            print(f"Warning: Could not read {file_path}: {e}")
-
-    return None
+    return "high" if compliance_score <= 3 else "low"
 
 
 def build_supervised_dataset(repo_path: Path, annotations: Dict) -> pd.DataFrame:
     """
-    Build supervised dataset from all 300 AIReg-Bench documents.
+    Build one row per AIReg-Bench excerpt (300 in the published benchmark).
 
-    Structure: 5 articles x 3 scenarios x 10 uses x 2 systems = 300 records
+    Rows the experts scored carry `compliance_score` and `risk_label`. The
+    rest carry only `design_label`, the variant the generator was asked to
+    write, and are not used for training.
     """
     records = []
-
-    # Map article folder names to annotation format
-    article_map = {
-        "Article9": "Art 9",
-        "Article10": "Art 10",
-        "Article12": "Art 12",
-        "Article14": "Art 14",
-        "Article15": "Art 15"
-    }
-
-    scenario_map = {
-        "A": "Scenario A",
-        "B": "Scenario B",
-        "C": "Scenario C"
-    }
-
     print(f"\nBuilding dataset from {repo_path / 'documentation'}...")
 
     for article_folder in ARTICLES:
-        article_display = article_map[article_folder]
-
-        for scenario_letter, scenario_name in scenario_map.items():
-            # Build annotation key like "Art 9 / Scenario A"
-            annotation_key = f"{article_display} / {scenario_name}"
-            use_scores = annotations.get(annotation_key, {})
-
-            for use_num in range(1, 11):
-                for system_num in [1, 2]:
-                    text = read_documentation_file(
-                        repo_path, article_folder, use_num, system_num, scenario_letter
+        article_number = int(article_folder.replace("Article", ""))
+        for use_num in range(1, 11):
+            for system_num in (1, 2):
+                for variant in VARIANTS.values():
+                    path = (
+                        repo_path / "documentation" / article_folder
+                        / f"Use{use_num}" / f"System{system_num}" / f"{variant}.txt"
                     )
-
-                    if not text:
+                    if not path.exists():
+                        continue
+                    text = path.read_text(encoding="utf-8")
+                    if not text.strip():
                         continue
 
-                    # Get compliance score for this use case
-                    # If we have annotation, use it; otherwise infer from scenario
-                    if use_num in use_scores:
-                        compliance_score = use_scores[use_num]
-                    else:
-                        # Infer from scenario type
-                        if scenario_letter == "A":  # Compliance scenario
-                            compliance_score = 4.5
-                        elif scenario_letter == "B":  # Violation 1
-                            compliance_score = 2.0
-                        else:  # Violation 2
-                            compliance_score = 1.5
-
-                    risk_label = compute_risk_label(compliance_score)
-
-                    # Create unique document ID
-                    doc_id = f"{article_folder}_Use{use_num}_Sys{system_num}_{scenario_letter}"
-
-                    intended_use = INTENDED_USES.get(use_num, f"Use case {use_num}")
+                    annotated = ANNOTATED_SYSTEM.get(use_num) == system_num
+                    score = annotations.get((article_number, use_num, variant)) if annotated else None
 
                     records.append({
-                        "doc_id": doc_id,
+                        "doc_id": f"{article_folder}_Use{use_num}_Sys{system_num}_{variant}",
                         "article": article_folder,
-                        "article_number": article_folder.replace("Article", ""),
-                        "scenario": scenario_letter,
-                        "scenario_type": "compliance" if scenario_letter == "A" else "violation",
+                        "article_number": article_number,
+                        "variant": variant,
+                        "design_label": "compliant" if variant == "Compliance" else "violation",
                         "use_case": use_num,
                         "system": system_num,
-                        "intended_use": intended_use,
+                        "intended_use": INTENDED_USES.get(use_num, f"Use case {use_num}"),
                         "text": text,
-                        "compliance_score": compliance_score,
-                        "risk_label": risk_label
+                        "annotated": score is not None,
+                        "compliance_score": score,
+                        "risk_label": compute_risk_label(score) if score is not None else None,
                     })
 
-    df = pd.DataFrame(records)
-
-    # Ensure text is string type
-    df["text"] = df["text"].fillna("").astype(str)
-
-    # Remove empty records
-    df = df[df["text"].str.strip().str.len() > 0]
-
-    return df
+    return pd.DataFrame(records)
 
 
 def main():
@@ -298,33 +249,27 @@ def main():
         print("Error: Repository not cloned properly.")
         return None
 
-    # Load human annotations
     annotations = load_human_annotations(repo_full_path)
-    print(f"\nLoaded annotations for {len(annotations)} article/scenario combinations")
+    print(f"\nLoaded {len(annotations)} expert compliance scores")
 
-    # Build supervised dataset
-    df = build_supervised_dataset(repo_full_path, annotations)
+    everything = build_supervised_dataset(repo_full_path, annotations)
+    df = everything[everything["annotated"]].reset_index(drop=True)
 
-    # Save to CSV
-    output_path = project_root / "data" / "aireg_supervised.csv"
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    data_dir = project_root / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    output_path = data_dir / "aireg_supervised.csv"
     df.to_csv(output_path, index=False)
+    everything.to_csv(data_dir / "aireg_all.csv", index=False)
 
-    # Print summary
     print("\n" + "=" * 60)
     print("Dataset Summary")
     print("=" * 60)
-    print(f"Output file: {output_path}")
-    print(f"Total records: {len(df)}")
-    print(f"\nRecords by article:")
-    for article in ARTICLES:
-        count = len(df[df["article"] == article])
-        print(f"  {article}: {count}")
-    print(f"\nRecords by scenario type:")
-    print(f"  Compliance (A): {len(df[df['scenario'] == 'A'])}")
-    print(f"  Violation 1 (B): {len(df[df['scenario'] == 'B'])}")
-    print(f"  Violation 2 (C): {len(df[df['scenario'] == 'C'])}")
-    print(f"\nRisk label distribution:")
+    print(f"All excerpts:              {len(everything)}  -> {data_dir / 'aireg_all.csv'}")
+    print(f"Expert-annotated excerpts: {len(df)}  -> {output_path}")
+    print("\nMean expert score by variant (1 = very unlikely compliant, 5 = very likely):")
+    for variant, mean in df.groupby("variant")["compliance_score"].mean().items():
+        print(f"  {variant}: {mean:.2f}")
+    print("\nLabel distribution (annotated excerpts):")
     for label, count in df["risk_label"].value_counts().items():
         print(f"  {label}: {count} ({100 * count / len(df):.1f}%)")
 

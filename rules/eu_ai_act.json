@@ -1,0 +1,244 @@
+{
+  "meta": {
+    "regulation": "Regulation (EU) 2024/1689 (Artificial Intelligence Act)",
+    "amended_by": "Regulation (EU) 2026/1744 (Digital Omnibus on AI), in force 27 July 2026",
+    "reviewed": "2026-12-30",
+    "note": "Article numbers follow the adopted text, not the 2021 proposal. Dates changed by the 2026 amendment were taken from published legal summaries and should be checked against the Official Journal before being relied on.",
+    "sources": [
+      {"label": "AI Act, consolidated text on EUR-Lex", "url": "https://eur-lex.europa.eu/eli/reg/2024/1689/oj"},
+      {"label": "European Commission: regulatory framework for AI", "url": "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"},
+      {"label": "AI Act Service Desk", "url": "https://ai-act-service-desk.ec.europa.eu/en"},
+      {"label": "White & Case: EU AI Omnibus enters into force", "url": "https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act"},
+      {"label": "Gibson Dunn: postponed high-risk deadlines", "url": "https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/"}
+    ]
+  },
+
+  "timeline": [
+    {"date": "2024-08-01", "label": "The Act enters into force"},
+    {"date": "2025-02-02", "label": "Prohibited practices (Art. 5) and AI literacy (Art. 4) apply"},
+    {"date": "2025-08-02", "label": "Obligations for general-purpose AI models, governance and penalties apply"},
+    {"date": "2026-07-27", "label": "Amending Regulation (EU) 2026/1744 enters into force and postpones the high-risk deadlines"},
+    {"date": "2026-08-02", "label": "Transparency obligations (Art. 50) apply; Commission enforcement powers over general-purpose models begin"},
+    {"date": "2027-12-02", "label": "High-risk obligations apply to Annex III systems (was 2 August 2026)"},
+    {"date": "2028-08-02", "label": "High-risk obligations apply to AI in Annex I regulated products (was 2 August 2027)"}
+  ],
+
+  "dates": {
+    "prohibited": "2025-02-02",
+    "literacy": "2025-02-02",
+    "gpai": "2025-08-02",
+    "transparency": "2026-08-02",
+    "high_risk_annex_iii": "2027-12-02",
+    "high_risk_annex_i": "2028-08-02"
+  },
+
+  "tiers": {
+    "out_of_scope": {
+      "label": "Outside the Act's scope",
+      "summary": "On these answers the Act does not apply to this system."
+    },
+    "prohibited": {
+      "label": "Prohibited practice",
+      "summary": "On these answers the system falls under a practice banned by Article 5. It cannot be placed on the market or used in the EU."
+    },
+    "high_risk": {
+      "label": "High-risk",
+      "summary": "On these answers the system is high-risk under Article 6. The requirements of Articles 8 to 15 and the operator obligations that go with them apply."
+    },
+    "transparency": {
+      "label": "Transparency obligations",
+      "summary": "On these answers the system is not high-risk, but people must be told they are dealing with AI or AI-generated content (Article 50)."
+    },
+    "minimal": {
+      "label": "Minimal risk",
+      "summary": "On these answers no specific obligations attach to the system beyond AI literacy. Voluntary codes of conduct are encouraged."
+    }
+  },
+
+  "penalties": [
+    {"breach": "Prohibited practices (Art. 5)", "cap": "EUR 35 million or 7% of worldwide annual turnover, whichever is higher", "article": "Art. 99(3)"},
+    {"breach": "Most other obligations, including high-risk and transparency", "cap": "EUR 15 million or 3%", "article": "Art. 99(4)"},
+    {"breach": "Supplying incorrect or misleading information to authorities", "cap": "EUR 7.5 million or 1%", "article": "Art. 99(5)"}
+  ],
+
+  "questions": [
+    {
+      "id": "role",
+      "type": "single",
+      "prompt": "What is your role for this system?",
+      "help": "A provider develops a system, or has it developed, and puts it on the market or into service under its own name. A deployer uses a system under its own authority in a professional context.",
+      "options": [
+        {"id": "provider", "label": "Provider", "help": "We build it or put it on the market under our name"},
+        {"id": "deployer", "label": "Deployer", "help": "We use a system someone else provides"},
+        {"id": "both", "label": "Both", "help": "We build it and use it ourselves"}
+      ]
+    },
+    {
+      "id": "eu_nexus",
+      "type": "bool",
+      "prompt": "Is the system placed on the market or used in the EU, or is its output used in the EU?",
+      "help": "The Act reaches providers and deployers outside the EU when the system's output is used inside it (Art. 2(1))."
+    },
+    {
+      "id": "exclusions",
+      "type": "multi",
+      "prompt": "Do any of these exclusions apply?",
+      "help": "Article 2 takes these out of the Act entirely.",
+      "options": [
+        {"id": "military", "label": "Used exclusively for military, defence or national security purposes", "article": "Art. 2(3)"},
+        {"id": "research", "label": "Developed and used solely for scientific research and development", "article": "Art. 2(6)"},
+        {"id": "pre_market", "label": "Still in research, testing or development and not yet on the market or in service", "article": "Art. 2(8)"},
+        {"id": "personal", "label": "Used by an individual for purely personal, non-professional activity", "article": "Art. 2(10)"}
+      ]
+    },
+    {
+      "id": "prohibited",
+      "type": "multi",
+      "prompt": "Does the system do any of the following?",
+      "help": "These are the practices Article 5 bans. Several have narrow exceptions that this tool does not evaluate.",
+      "options": [
+        {"id": "manipulation", "label": "Uses subliminal, manipulative or deceptive techniques that distort behaviour and cause significant harm", "article": "Art. 5(1)(a)"},
+        {"id": "exploit_vulnerability", "label": "Exploits vulnerabilities due to age, disability or social or economic situation in a way that causes significant harm", "article": "Art. 5(1)(b)"},
+        {"id": "social_scoring", "label": "Scores people on social behaviour or personal traits, leading to unjustified or disproportionate treatment", "article": "Art. 5(1)(c)"},
+        {"id": "predictive_policing", "label": "Predicts the risk of a person committing a crime based solely on profiling or personality traits", "article": "Art. 5(1)(d)"},
+        {"id": "face_scraping", "label": "Builds facial recognition databases by untargeted scraping of images from the internet or CCTV", "article": "Art. 5(1)(e)"},
+        {"id": "emotion_work_school", "label": "Infers emotions of people at work or in education, other than for medical or safety reasons", "article": "Art. 5(1)(f)"},
+        {"id": "biometric_categorisation", "label": "Categorises individuals by biometric data to infer race, political opinions, religion, sexual orientation or similar", "article": "Art. 5(1)(g)"},
+        {"id": "realtime_rbi", "label": "Performs real-time remote biometric identification in public spaces for law enforcement", "article": "Art. 5(1)(h)"},
+        {"id": "intimate_imagery", "label": "Generates or manipulates realistic intimate imagery of an identifiable person without consent, or child sexual abuse material", "article": "Art. 5(1), added by Regulation (EU) 2026/1744", "note": "Added by the 2026 amendment and applying from 2 December 2026, according to published summaries. Check the exact wording in the Official Journal."}
+      ]
+    },
+    {
+      "id": "annex_i",
+      "type": "bool",
+      "prompt": "Is the system a safety component of a regulated product, or itself such a product, that needs third-party conformity assessment?",
+      "help": "Annex I lists the EU product-safety laws concerned: machinery, toys, lifts, medical devices, in vitro diagnostics, radio equipment, vehicles, aviation and others (Art. 6(1))."
+    },
+    {
+      "id": "annex_iii",
+      "type": "multi",
+      "prompt": "Is the system intended for use in any of these areas?",
+      "help": "These are the eight areas of Annex III. Tick an area only if the intended purpose matches the uses listed.",
+      "options": [
+        {"id": "biometrics", "label": "Biometrics", "help": "Remote biometric identification, biometric categorisation by sensitive attributes, emotion recognition", "article": "Annex III(1)"},
+        {"id": "critical_infrastructure", "label": "Critical infrastructure", "help": "Safety components in critical digital infrastructure, road traffic, or the supply of water, gas, heating or electricity", "article": "Annex III(2)"},
+        {"id": "education", "label": "Education and vocational training", "help": "Admission, evaluating learning outcomes, assigning a level of education, monitoring for cheating in tests", "article": "Annex III(3)"},
+        {"id": "employment", "label": "Employment and workers' management", "help": "Recruitment and screening, decisions on promotion or termination, task allocation by personal traits, performance monitoring", "article": "Annex III(4)"},
+        {"id": "essential_services", "label": "Access to essential services", "help": "Eligibility for public benefits, credit scoring, pricing of life and health insurance, triage and dispatch of emergency calls", "article": "Annex III(5)"},
+        {"id": "law_enforcement", "label": "Law enforcement", "help": "Victim risk assessment, polygraphs, reliability of evidence, risk of offending, profiling in investigations", "article": "Annex III(6)"},
+        {"id": "migration", "label": "Migration, asylum and border control", "help": "Risk assessments, examining applications, identifying persons", "article": "Annex III(7)"},
+        {"id": "justice_democracy", "label": "Justice and democratic processes", "help": "Assisting courts in researching and applying the law, influencing elections or voting behaviour", "article": "Annex III(8)"}
+      ]
+    },
+    {
+      "id": "profiling",
+      "type": "bool",
+      "show_if": "annex_iii",
+      "prompt": "Does the system profile natural persons?",
+      "help": "Profiling means automated processing of personal data to evaluate aspects of a person, such as work performance, economic situation, health, preferences or behaviour. An Annex III system that profiles people is always high-risk (Art. 6(3))."
+    },
+    {
+      "id": "exemption",
+      "type": "multi",
+      "show_if": "annex_iii",
+      "prompt": "Does the system only do one of the following?",
+      "help": "Article 6(3) takes an Annex III system out of the high-risk category if it does not pose a significant risk of harm and does not materially influence decisions.",
+      "options": [
+        {"id": "narrow_procedural", "label": "Performs a narrow procedural task", "article": "Art. 6(3)(a)"},
+        {"id": "improve_human_work", "label": "Improves the result of a human activity that was already completed", "article": "Art. 6(3)(b)"},
+        {"id": "detect_patterns", "label": "Detects decision-making patterns or deviations, without replacing or influencing the human assessment", "article": "Art. 6(3)(c)"},
+        {"id": "preparatory", "label": "Performs a preparatory task for an assessment", "article": "Art. 6(3)(d)"}
+      ]
+    },
+    {
+      "id": "transparency",
+      "type": "multi",
+      "prompt": "Does the system do any of the following?",
+      "help": "These trigger the transparency obligations of Article 50, whatever the risk category.",
+      "options": [
+        {"id": "interacts", "label": "Interacts directly with people, such as a chatbot or voice assistant", "article": "Art. 50(1)"},
+        {"id": "generates", "label": "Generates synthetic audio, image, video or text", "article": "Art. 50(2)"},
+        {"id": "emotion_or_biometric", "label": "Recognises emotions or categorises people by biometric data", "article": "Art. 50(3)"},
+        {"id": "deepfake", "label": "Generates or manipulates images, audio or video that resemble real people, objects or events", "article": "Art. 50(4)"},
+        {"id": "public_interest_text", "label": "Generates text published to inform the public on matters of public interest", "article": "Art. 50(4)"}
+      ]
+    },
+    {
+      "id": "gpai",
+      "type": "single",
+      "prompt": "Do you place a general-purpose AI model on the EU market?",
+      "help": "A general-purpose model can perform a wide range of tasks and be built into many downstream systems. Building a product on someone else's model does not make you its provider.",
+      "options": [
+        {"id": "no", "label": "No"},
+        {"id": "yes", "label": "Yes"},
+        {"id": "systemic", "label": "Yes, and it has systemic risk", "help": "Presumed above 10^25 floating-point operations of training compute, or designated by the Commission (Art. 51)"}
+      ]
+    },
+    {
+      "id": "public_or_credit",
+      "type": "bool",
+      "show_if": "deployer_high_risk",
+      "prompt": "Are you a public body, a private body providing public services, or using the system for credit scoring or life and health insurance pricing?",
+      "help": "These deployers must carry out a fundamental rights impact assessment before first use (Art. 27)."
+    }
+  ],
+
+  "obligations": {
+    "all": [
+      {"id": "literacy", "title": "AI literacy", "article": "Art. 4", "date": "literacy", "summary": "Take measures to support a sufficient level of AI literacy among staff and others who operate the system on your behalf."}
+    ],
+    "prohibited": [
+      {"id": "stop", "title": "Do not place on the market or use", "article": "Art. 5", "date": "prohibited", "summary": "Withdraw or redesign the system so it no longer falls under a banned practice, or confirm with counsel that a statutory exception applies."}
+    ],
+    "provider_high_risk": [
+      {"id": "risk_management", "title": "Risk management system", "article": "Art. 9", "summary": "Run a documented, iterative process across the lifecycle that identifies foreseeable risks to health, safety and fundamental rights, and tests the measures taken against them.", "evidence": true},
+      {"id": "data_governance", "title": "Data and data governance", "article": "Art. 10", "summary": "Use training, validation and test data that are relevant, sufficiently representative and examined for bias, with documented provenance and preparation.", "evidence": true},
+      {"id": "technical_documentation", "title": "Technical documentation", "article": "Art. 11 and Annex IV", "summary": "Draw up the Annex IV file before the system goes on the market and keep it up to date.", "evidence": true},
+      {"id": "record_keeping", "title": "Record-keeping", "article": "Art. 12", "summary": "Build in automatic logging of events so the system's operation can be traced over its lifetime.", "evidence": true},
+      {"id": "instructions", "title": "Transparency and instructions for deployers", "article": "Art. 13", "summary": "Supply instructions for use covering capabilities, limits, accuracy levels, oversight measures and maintenance.", "evidence": true},
+      {"id": "human_oversight", "title": "Human oversight", "article": "Art. 14", "summary": "Design the system so people can understand its output, override it and stop it.", "evidence": true},
+      {"id": "accuracy_robustness", "title": "Accuracy, robustness and cybersecurity", "article": "Art. 15", "summary": "Achieve and declare appropriate levels of accuracy, and protect against errors, faults and attacks such as data poisoning.", "evidence": true},
+      {"id": "quality_management", "title": "Quality management system", "article": "Art. 17", "summary": "Put written policies and procedures in place covering compliance strategy, design control, testing, data management and incident handling.", "evidence": true},
+      {"id": "conformity", "title": "Conformity assessment, declaration and CE marking", "article": "Art. 43, 47 and 48", "summary": "Complete the applicable conformity assessment, draw up the EU declaration of conformity and affix the CE marking.", "evidence": true},
+      {"id": "registration", "title": "Registration in the EU database", "article": "Art. 49", "summary": "Register the system and yourself in the EU database before placing it on the market.", "evidence": true},
+      {"id": "post_market", "title": "Post-market monitoring and incident reporting", "article": "Art. 72 and 73", "summary": "Collect and review performance data after release, and report serious incidents to the market surveillance authority.", "evidence": true}
+    ],
+    "deployer_high_risk": [
+      {"id": "use_as_instructed", "title": "Use according to the instructions", "article": "Art. 26(1)", "summary": "Take technical and organisational measures to use the system as the provider's instructions specify.", "evidence": true},
+      {"id": "assign_oversight", "title": "Assign human oversight", "article": "Art. 26(2)", "summary": "Give oversight to people with the competence, training and authority to carry it out.", "evidence": true},
+      {"id": "input_data", "title": "Control input data", "article": "Art. 26(4)", "summary": "Where you control the input data, make sure it is relevant and sufficiently representative for the intended purpose.", "evidence": true},
+      {"id": "monitor", "title": "Monitor operation and report", "article": "Art. 26(5)", "summary": "Monitor the system, suspend use and inform the provider and authority if it presents a risk or a serious incident occurs.", "evidence": true},
+      {"id": "keep_logs", "title": "Keep logs", "article": "Art. 26(6)", "summary": "Keep the automatically generated logs under your control for at least six months.", "evidence": true},
+      {"id": "inform_workers", "title": "Inform workers", "article": "Art. 26(7)", "summary": "Before using the system in the workplace, inform workers' representatives and the affected workers.", "evidence": true},
+      {"id": "inform_people", "title": "Inform people subject to decisions", "article": "Art. 26(11) and 86", "summary": "Tell people when a high-risk system is used to make or assist decisions about them, and be able to explain its role.", "evidence": true}
+    ],
+    "deployer_fria": [
+      {"id": "fria", "title": "Fundamental rights impact assessment", "article": "Art. 27", "summary": "Before first use, assess the impact on the fundamental rights of the people affected and notify the market surveillance authority of the result.", "evidence": true}
+    ],
+    "exempt_annex_iii": [
+      {"id": "document_exemption", "title": "Document why the system is not high-risk", "article": "Art. 6(4)", "date": "high_risk_annex_iii", "summary": "A provider relying on Article 6(3) must document the assessment before placing the system on the market and give it to authorities on request. Check whether registration under Art. 49(2) still applies after the 2026 amendments."}
+    ],
+    "transparency": {
+      "interacts": {"id": "disclose_ai", "title": "Tell people they are interacting with AI", "article": "Art. 50(1)", "role": "provider", "summary": "Design the system so people are informed they are dealing with an AI system, unless this is obvious from the context."},
+      "generates": {"id": "mark_output", "title": "Mark generated content as artificial", "article": "Art. 50(2)", "role": "provider", "summary": "Mark outputs in a machine-readable format so they can be detected as artificially generated or manipulated."},
+      "emotion_or_biometric": {"id": "inform_exposed", "title": "Inform the people exposed", "article": "Art. 50(3)", "role": "deployer", "summary": "Inform the people exposed to an emotion recognition or biometric categorisation system that it is operating."},
+      "deepfake": {"id": "label_deepfake", "title": "Disclose deepfakes", "article": "Art. 50(4)", "role": "deployer", "summary": "Disclose that the content has been artificially generated or manipulated."},
+      "public_interest_text": {"id": "label_text", "title": "Disclose AI-generated public-interest text", "article": "Art. 50(4)", "role": "deployer", "summary": "Disclose that the text was artificially generated, unless it went through human review and a person holds editorial responsibility."}
+    },
+    "gpai": [
+      {"id": "gpai_documentation", "title": "Technical documentation of the model", "article": "Art. 53(1)(a) and Annex XI", "date": "gpai", "summary": "Draw up and maintain documentation of the model, including its training and testing process and evaluation results."},
+      {"id": "gpai_downstream", "title": "Information for downstream providers", "article": "Art. 53(1)(b) and Annex XII", "date": "gpai", "summary": "Give providers who build on the model the information they need to understand its capabilities and limits."},
+      {"id": "gpai_copyright", "title": "Copyright policy", "article": "Art. 53(1)(c)", "date": "gpai", "summary": "Put in place a policy to comply with EU copyright law, including respecting rights reservations."},
+      {"id": "gpai_summary", "title": "Public summary of training content", "article": "Art. 53(1)(d)", "date": "gpai", "summary": "Publish a sufficiently detailed summary of the content used for training, using the AI Office template."}
+    ],
+    "gpai_systemic": [
+      {"id": "gpai_evaluation", "title": "Model evaluation and adversarial testing", "article": "Art. 55(1)(a)", "date": "gpai", "summary": "Evaluate the model with state-of-the-art protocols, including documented adversarial testing."},
+      {"id": "gpai_systemic_risk", "title": "Assess and mitigate systemic risks", "article": "Art. 55(1)(b)", "date": "gpai", "summary": "Assess and mitigate possible systemic risks at Union level."},
+      {"id": "gpai_incidents", "title": "Report serious incidents", "article": "Art. 55(1)(c)", "date": "gpai", "summary": "Track, document and report serious incidents and corrective measures to the AI Office."},
+      {"id": "gpai_security", "title": "Cybersecurity", "article": "Art. 55(1)(d)", "date": "gpai", "summary": "Ensure an adequate level of cybersecurity for the model and its physical infrastructure."}
+    ],
+    "minimal": [
+      {"id": "voluntary_codes", "title": "Voluntary codes of conduct", "article": "Art. 95", "summary": "Consider applying some or all of the high-risk requirements voluntarily through a code of conduct.", "optional": true}
+    ]
+  }
+}
